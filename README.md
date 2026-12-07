@@ -1,86 +1,145 @@
-# CapitalHumano
+# Capit@l Humano · Sistema de Gestión de Evaluaciones de Perfiles
 
-La consultora “Capit@l Humano” es una consultora de recursos humanos de vanguardia de la República Argentina, focalizada en el mercado de las TIC. “Capit@l Humano” pone a disposición de las grandes corporaciones las mejores prácticas en procesos y provisión de servicios de Recursos Humanos.
+[![CI](https://github.com/radawski/CapitalHumano/actions/workflows/ci.yml/badge.svg)](https://github.com/radawski/CapitalHumano/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange?logo=openjdk)
+![Jakarta EE](https://img.shields.io/badge/Jakarta%20Servlet%20%2F%20JSP-Tomcat%2010.1-yellow?logo=apachetomcat)
+![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-336791?logo=postgresql)
+![JUnit 5](https://img.shields.io/badge/tests-JUnit%205-25A162?logo=junit5)
 
-Implementación del **Sistema de Gestión de Evaluaciones de Perfiles**: TP de Diseño de Sistemas 2026, Grupo 26, Etapas 7 y 8. La fuente de verdad es la carpeta `Diseño Definitivo/` (clases, secuencias, DER y despliegue).
+Aplicación web para una consultora de recursos humanos del sector TIC: los consultores arman evaluaciones de competencias para un puesto, los candidatos completan un cuestionario generado al azar y el sistema calcula los resultados y emite un **orden de mérito** de los candidatos.
 
-Para el detalle completo de instalación, manual de uso por caso de uso, tabla de trazabilidad y checklist de entrega final, ver [docs/documentacion-sistema.md](docs/documentacion-sistema.md).
+Es el trabajo práctico integrador de **Diseño de Sistemas (UTN, 2026)**. El proyecto recorre el ciclo completo: análisis, diseño orientado a objetos (diagramas de clases, secuencia, DER y despliegue en UML) e implementación fiel a ese diseño, con Java puro, **sin frameworks**.
 
-## Tecnología
+![Orden de mérito](docs/capturas/06-orden-merito.png)
 
-La fija el diagrama de despliegue:
+---
 
-| Pieza | Versión |
-|---|---|
-| Java | 21 (compila con `--release 21`; también corre en JDK más nuevos) |
-| Servidor | Tomcat 10.1 (Jakarta Servlet 6 + JSP 3.1), artefacto `capital-humano.war` |
-| Base de datos | PostgreSQL 16, con JDBC puro (`java.sql`) |
-| Configuración | `src/main/resources/application.properties` |
+## ✨ Funcionalidades
 
-No se usa Spring ni ningún otro framework. Dentro del `.war` solo van el driver de PostgreSQL, JSTL y Apache POI, cada uno con sus dependencias propias. Maven y JUnit 5 se usan solo para compilar y probar.
-
-## Cómo levantarlo
-
-No hace falta instalar Maven: el repo trae el wrapper (`mvnw` / `mvnw.cmd`).
-
-1. **Base de datos.** Creá la base `capital_humano` en PostgreSQL 16 y corré los scripts de `db/` (ver #2). Si tu usuario o tu clave no son `postgres`/`postgres`, no edites `application.properties`. Creá un archivo aparte, por ejemplo `application-local.properties` (está en `.gitignore`), con las claves que quieras pisar, y pasá su ruta con `-Dcapitalhumano.config=...` o con la variable de entorno `CAPITALHUMANO_CONFIG`.
-2. **Compilar y empaquetar.**
-   ```
-   ./mvnw package          # Windows: mvnw.cmd package
-   ```
-   Genera `target/capital-humano.war`.
-3. **Ejecutar.** Tenés dos opciones:
-   - Rápido, para desarrollo: `./mvnw package cargo:run` baja un Tomcat 10.1 de Maven Central y despliega el `.war`.
-   - Tomcat propio: copiá `target/capital-humano.war` a `webapps/` de un Tomcat 10.1.
-
-   En los dos casos la app queda en <http://localhost:8080/capital-humano/>.
-
-**Usuario de prueba (LDAP simulado):** `consultor` / `consultor`.
-
-## Cómo está organizado el código
-
-Los paquetes son los del diagrama de clases, debajo de `capitalhumano`:
-
-| Paquete del diagrama | Paquete Java | Qué contiene |
+| Rol | Caso de uso | Qué hace |
 |---|---|---|
-| Enumeraciones | `enumeraciones` | Enums |
-| Pantallas (Boundary) | `pantallas` | Un `HttpServlet` por `<<boundary>>`, con su JSP en `WEB-INF/jsp/` |
-| Servicios (Interfaces) | `servicios` | Interfaces `Servicio*` y `EstrategiaAutenticacion` |
-| DTOs | `dtos` | DTOs y reportes |
-| Adapters | `adapters` | Adaptadores, estrategias, Builder, Factory y el observador de auditoría |
-| Controladores | `controladores` | Los `<<control>>` (`Gestor*`), clases Java comunes |
-| Persistencia (DAO) | `persistencia` | Interfaz `<<DAO>>` + `Jdbc<Nombre>DAO` + `ConexionBD` |
-| Dominio | `dominio` | Entidades, State y Observer |
+| Consultor / Candidato | **CU001** Autenticar | Login del consultor contra LDAP (simulado) y del candidato con documento + clave. |
+| Consultor | **CU020 · CU021 · CU023** Preguntas | Búsqueda por competencia y factor, alta con ponderaciones (con generación asistida por IA simulada) y baja lógica con auditoría. |
+| Consultor | **CU025** Evaluar candidatos | Asigna un puesto a varios candidatos, genera sus claves de acceso y las exporta a Excel. |
+| Candidato | **CU026** Completar cuestionario | Sorteo de preguntas por competencia, wizard por bloques con control de tiempo y estados, y cálculo de resultados. |
+| Consultor | **CU028** Orden de mérito | Busca puestos, selecciona evaluaciones, ordena a los candidatos según los mínimos del puesto y genera una versión imprimible. |
 
-Fuera de los paquetes del diagrama solo está `capitalhumano.InicializadorAplicacion`, un `ServletContextListener` que al arrancar arma los DAO, los adaptadores y los gestores y los deja en el `ServletContext`. Cada pantalla obtiene su gestor en `init()`:
+---
 
-```java
-gestorOrdenMerito = InicializadorAplicacion.obtener(getServletContext(), GestorOrdenMerito.class);
+## 🖼️ Capturas
+
+| Ingreso | Menú del consultor |
+|---|---|
+| ![Ingreso al sistema](docs/capturas/01-ingreso.png) | ![Menú principal](docs/capturas/02-menu-consultor.png) |
+| **Gestión de preguntas** | **Claves generadas para los candidatos** |
+| ![Gestión de preguntas](docs/capturas/03-gestion-preguntas.png) | ![Evaluar candidatos](docs/capturas/04-evaluar-candidatos.png) |
+| **Cuestionario del candidato** | **Orden de mérito** |
+| ![Cuestionario](docs/capturas/05-cuestionario.png) | ![Orden de mérito](docs/capturas/06-orden-merito.png) |
+
+---
+
+## 🛠️ Stack
+
+| Capa | Tecnología |
+|---|---|
+| Lenguaje | Java 21 |
+| Web | Jakarta Servlet 6 + JSP 3.1 + JSTL, desplegado como `.war` en Tomcat 10.1 |
+| Persistencia | PostgreSQL 16 con **JDBC puro** (`java.sql`) y patrón DAO |
+| Exportación | Apache POI (Excel) |
+| Build y tests | Maven (wrapper incluido) · JUnit 5 |
+| CI | GitHub Actions: compila y corre los tests en cada PR |
+
+La decisión de no usar Spring ni un ORM fue deliberada: el diagrama de despliegue fija la tecnología y el objetivo era que cada clase del código se correspondiera 1 a 1 con una clase del diseño.
+
+---
+
+## 🏗️ Arquitectura
+
+Arquitectura en capas basada en el patrón **Boundary-Control-Entity**:
+
+```mermaid
+flowchart LR
+    U([Usuario]) --> P["Pantallas<br/>HttpServlet + JSP"]
+    P --> G["Controladores<br/>Gestor*"]
+    G --> D["Dominio<br/>entidades, State, Observer"]
+    G --> S["Servicios<br/>interfaces"]
+    S --> A["Adapters<br/>LDAP, Excel, CSV, IA"]
+    G --> R["Persistencia<br/>DAO + JDBC"]
+    R --> DB[(PostgreSQL)]
 ```
 
-La plantilla base son los fragmentos `WEB-INF/jspf/cabecera.jspf` y `pie.jspf` más `css/estilos.css`. Para usarla, el servlet pone `request.setAttribute("titulo", "...")` y el JSP incluye los dos fragmentos. El usuario de la cabecera se lee de `sessionScope.usuario`, que completa el login (#18).
+| Paquete | Responsabilidad |
+|---|---|
+| `pantallas` | Un `HttpServlet` por `<<boundary>>` del diagrama, con su vista JSP |
+| `controladores` | Los `<<control>>` (`Gestor*`): orquestan cada caso de uso |
+| `dominio` | Entidades del negocio y su comportamiento |
+| `servicios` | Interfaces hacia sistemas externos |
+| `adapters` | Implementaciones de esas interfaces, estrategias, Builder y Factory |
+| `persistencia` | Interfaces `<<DAO>>` y sus implementaciones `Jdbc*DAO` |
+| `dtos` | Objetos de transferencia entre capas |
 
-### Traducción del diagrama
+Un `ServletContextListener` (`InicializadorAplicacion`) arma el grafo de objetos al arrancar —DAOs, adaptadores y gestores— y cada pantalla obtiene su gestor desde el `ServletContext`: inyección de dependencias manual, sin contenedor.
 
-- **Tipos:** `DateTime` → `java.time.LocalDateTime`, `Date` → `java.time.LocalDate`, `Duration` → `java.time.Duration` y `UUID` → `java.util.UUID`.
-- **Asociaciones:** se implementan como atributos privados que se llaman igual que el extremo navegable (`Cuestionario.candidato`, `Evaluacion.cuestionarios`, `Puesto.ponderaciones`, etc.). `Puesto` guarda sus competencias en un `Map<Competencia, PonderacionPuesto>` (la clase de asociación), y `Pregunta` hace lo mismo en un `Map<ValorOpcion, PreguntaValorOpcion>`.
-- **Constructores de reconstrucción:** las entidades tienen, además de los constructores del diagrama, un constructor público con todos sus atributos, marcado en el Javadoc como *"Constructor de reconstrucción (no figura en el diagrama)"*. Sirve para que los `Jdbc*DAO` armen los objetos que leen de la base sin agregar setters. No se usan para crear objetos nuevos: para eso están los constructores y las operaciones del diagrama.
-- **Igualdad:** `equals`/`hashCode` usan el identificador (código o id) en las clases que se usan como clave de un `Map`.
+### Patrones de diseño aplicados
 
-### Quién completa cada método
+- **State**: ciclo de vida del cuestionario (`Activo`, `EnProceso`, `Completo`, `Incompleto`, `SinContestar`).
+- **Observer**: auditoría de las acciones del consultor (`SujetoAuditable` / `RegistradorAuditoria`).
+- **Strategy**: autenticación de consultores (LDAP) y de candidatos (clave).
+- **Builder** y **Factory**: construcción del cuestionario a partir del sorteo de preguntas.
+- **Adapter**: integración con LDAP, generación de preguntas por IA y exportación a Excel/CSV.
+- **DAO**: acceso a datos desacoplado del dominio.
 
-Cada método con lógica lanza `UnsupportedOperationException("TODO #<issue>")`, con el número de la issue que lo implementa. Para encontrar lo que te toca:
+### Del diseño al código
 
+- Las asociaciones del diagrama son atributos con el mismo nombre que el extremo navegable; las clases de asociación (`PonderacionPuesto`, `PreguntaValorOpcion`) se modelan como `Map`.
+- Los tipos UML se traducen a `java.time` (`LocalDateTime`, `LocalDate`, `Duration`) y `java.util.UUID`.
+- Las entidades tienen un *constructor de reconstrucción* para que los DAO armen objetos leídos de la base sin exponer setters.
+- Una firma del diagrama de clases no se cambia sin actualizar el `.puml` en el mismo PR (label `cambio-de-diseño`).
+
+---
+
+## 🚀 Cómo ejecutarlo
+
+Requisitos: **JDK 21+** y **PostgreSQL 16** (o Docker). No hace falta instalar Maven.
+
+1. **Base de datos.** Recreá la base `capital_humano` con el esquema y los datos de prueba:
+   ```powershell
+   .\db\reset-db.ps1          # Linux/macOS: ./db/reset-db.sh
+   ```
+   Detalles y escenarios de prueba en [`db/README.md`](db/README.md).
+2. **Levantar la app** (descarga un Tomcat 10.1 y despliega el `.war`):
+   ```powershell
+   .\mvnw.cmd package cargo:run   # Linux/macOS: ./mvnw package cargo:run
+   ```
+3. Abrí <http://localhost:8080/capital-humano/> e ingresá con el consultor de prueba **`consultor` / `consultor`**.
+
+Si tu usuario de PostgreSQL no es `postgres`/`postgres`, creá un `application-local.properties` (ignorado por git) con las claves a pisar y pasalo con `-Dcapitalhumano.config=<ruta>` o con la variable `CAPITALHUMANO_CONFIG`.
+
+### Tests
+
+```powershell
+.\mvnw.cmd verify
 ```
-git grep -n "TODO #5"
-```
 
-Lo que no se implementa en la entrega final lanza `UnsupportedOperationException("Fuera del alcance de la entrega final ...")`. Los getters, setters y constructores sin lógica ya están implementados.
+Tests unitarios con JUnit 5 sobre el dominio y los casos de uso principales: sorteo de preguntas, wizard de bloques, cálculo de resultados, reglas de acceso, transiciones de estado y orden de mérito.
 
-Los adaptadores simulados ya funcionan:
-- `AdaptadorLDAP` acepta solo `consultor`/`consultor`.
-- `AdaptadorGeneracionIAExterna` devuelve siempre la misma pregunta. La versión real es la #9.
+---
 
-## Flujo de trabajo
+## 👥 Equipo y forma de trabajo
 
-GitHub Flow. `main` está protegida, así que todo entra por PR con una aprobación. Se usa una rama por issue (`feature/<n>-<desc>`) y merge con squash. Las firmas del diagrama de clases no se cambian; si hace falta cambiar una, el PR lleva el label `cambio-de-diseño` y actualiza el `.puml` en el mismo PR.
+Proyecto del **Grupo 26** · Diseño de Sistemas · UTN · 2026.
+
+- Agustín Radawski
+- Tomás Giupponi
+- Facundo Blanco
+- Valentino Martinez
+
+Trabajamos con **GitHub Flow**: una issue por tarea, una rama `feature/<n>-<desc>` por issue, PR con revisión y CI en verde antes de mergear (squash).
+
+---
+
+## 📚 Alcance
+
+Se implementaron los casos de uso definidos para la entrega final. Otras funciones del diseño (importación de candidatos CU006, exportación de resultados CU007, modificación de preguntas CU022, reporte comparativo CU027, finalización automática de cuestionarios vencidos CU032 y los ABM de catálogos) tienen sus clases y contratos creados según el diagrama, pero quedaron fuera del alcance de la entrega.
+
+El manual de uso por caso de uso, la tabla de trazabilidad diseño → código y el checklist de la entrega están en [`docs/documentacion-sistema.md`](docs/documentacion-sistema.md).
